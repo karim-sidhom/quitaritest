@@ -51,6 +51,36 @@ html,body{margin:0;height:100%;background:#0d1a6e;font-family:system-ui,sans-ser
 #hist .hdays{display:flex;gap:1px;margin-top:2px}
 #hist .hdays span{flex:1;text-align:center;background:#ffffff14;border-radius:2px;font-size:7px;min-width:0;overflow:hidden}
 #hist .hdays span.on{background:#1fb35a}
+/* ===== Récap par période ===== */
+#recap{position:fixed;inset:0;z-index:1500;background:#000a;display:none;align-items:center;justify-content:center;direction:rtl}
+#recap .rx{background:#020b2e;border:1px solid #d4af37;border-radius:12px;width:min(860px,96vw);max-height:92vh;box-sizing:border-box;padding:12px;display:flex;flex-direction:column;color:#fff;font-size:14px}
+#recap .rhd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#recap .rbody{overflow:auto;flex:1;min-height:0;margin-top:8px}
+#recap h3{margin:16px 0 6px;font-size:15px;color:#d4af37}
+#recap button,#recap select{background:#d4af37;color:#0d1a6e;border:0;border-radius:6px;padding:6px 10px;font-weight:700;font-size:13px;cursor:pointer}
+#recap button:focus-visible,#recap tr:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+#recap table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#recap th{font-size:12px;font-weight:600;color:#c9d2f5;text-align:center;padding:6px 4px;border-bottom:1px solid #d4af37;vertical-align:bottom}
+#recap th small,#recap .sub{display:block;font-weight:400;font-size:11px;color:#a9b5e6}
+#recap td{text-align:center;padding:8px 4px;border-bottom:1px solid #ffffff22}
+#recap td:first-child,#recap th:first-child{text-align:right}
+#recap tr.k{cursor:pointer}#recap tr.k:hover{background:#ffffff12}
+#recap tr.on{background:#d4af3733}#recap tr.on td:first-child{box-shadow:inset -4px 0 0 #d4af37}
+#recap th[data-so]{cursor:pointer}#recap th.act{color:#fff;text-decoration:underline}
+#recap .dn{font-weight:700;overflow-wrap:anywhere}
+#recap .rnote{font-size:12px;color:#a9b5e6;line-height:1.6;margin-top:12px}
+#recap .rwarn{color:#ffb4b4}
+#recap .rbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+#recap .rch{direction:ltr;display:flex;gap:2px}
+#recap .rch>div{flex:1;min-width:0;text-align:center;font-size:10px;color:#a9b5e6}
+#recap .rch .v{height:14px;font-size:10px;color:#fff}
+#recap .rch .b{height:80px;display:flex;align-items:flex-end;border-bottom:1px solid #a9b5e6}
+#recap .rch .b i{display:block;width:100%;background:#4ea1ff;border-radius:3px 3px 0 0}
+#recap .rch>div:hover .b i{background:#8cc4ff}
+#recap .rch .h{height:14px;white-space:nowrap}
+#recap td.det{text-align:right;background:#0d1a6e66;font-size:12px;line-height:1.8}
+#recap bdi{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+@media(max-width:480px){#recap .rx{padding:10px 6px;font-size:13px}#recap th{font-size:10.5px;padding:6px 2px}#recap th small,#recap .sub{font-size:10px}#recap td{padding:8px 2px}}
 </style>
 </head>
 <body>
@@ -68,9 +98,10 @@ i.addEventListener('keydown',function(ev){ if(ev.key==='Enter') go(); });
 <div id="risk" class="risk-panel" style="display:none"></div>
 <div id="hist"></div>
 <div id="hrep"><div class="bx"><pre id="hrept"></pre><div><button id="hrcp">📋</button><button id="hrdl">⬇ .txt</button><button id="hrx">✖</button></div></div></div>
+<div id="recap"><div class="rx"><div class="rhd"><b style="color:#d4af37;font-size:16px">📊 الملخّص (Récap)</b><span><span id="rcst"></span> <button id="rcr" aria-label="Actualiser">↻</button> <button id="rcx" aria-label="Fermer">✖</button></span></div><div id="rcb" class="rbody"></div></div></div>
 <div id="bar"><span>👥 <span id="cnt">0</span></span><span>🚆 <span id="tcnt">0</span></span>
 <select id="win"><option value="3">آخر 3 د</option><option value="10" selected>آخر 10 د</option><option value="60">آخر ساعة</option><option value="1440">آخر 24 ساعة</option><option value="10080">آخر 7 أيام</option><option value="43200">آخر 30 يوماً</option></select>
-<button id="sat">🛰️</button><button id="hbtn">📈</button><span id="st"></span></div>
+<button id="sat">🛰️</button><button id="hbtn">📈</button><button id="rbtn">📊 Récap</button><span id="st"></span></div>
 <script>
 var SUPABASE_URL='https://bzbfsppkhcucdgrnnryy.supabase.co';
 var SUPABASE_KEY='sb_publishable_nloJs1HsR2mboC6qP9Xzyg_6Ptu2wHW';
@@ -1378,6 +1409,143 @@ async function histOpen(force){
   }catch(e){ el.innerHTML='<div class="hh"><b>⚠️ '+esc(e.message)+'</b><span><button id="hx">✖</button></span></div>'; document.getElementById('hx').onclick=function(){ el.style.display='none'; }; }
 }
 document.getElementById('hbtn').onclick=function(){ var el=document.getElementById('hist'); if(el.style.display==='block'){ el.style.display='none'; } else histOpen(false); };
+
+/* ===== الملخّص حسب الفترة (Récap par période) : appareils, connexions, temps d'utilisation, alarmes =====
+   Connexion = suite de points d'un même appareil sans coupure plus longue que rcGap. Durée = dernier point - premier point. */
+var RC_P=[{h:1,ar:'آخر ساعة',fr:'1 h'},{h:5,ar:'آخر 5 ساعات',fr:'5 h'},{h:12,ar:'آخر 12 ساعة',fr:'12 h'},{h:24,ar:'آخر 24 ساعة',fr:'24 h'},{h:168,ar:'آخر 7 أيام',fr:'7 jours'},{h:720,ar:'آخر 30 يوماً',fr:'30 jours'}];
+var RC_PAGE=1000, RC_PAR=6, RC_MAXP=600;
+var rcGap=5, rcSel=3, rcSort='c', rcMulti=false, rcOpenDev=null, rcRun=0, rcCur=null, rcS=null;
+function rcDur(ms){ var m=Math.round(ms/60000); if(m<1) return '<1 min'; if(m<60) return m+' min'; return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'); }
+function rcBd(s){ return '<bdi>'+esc(s)+'</bdi>'; }
+function rcAdd(S,rows){
+  rows.forEach(function(u){
+    if(S.ids[u.id]) return; S.ids[u.id]=1;
+    var t=new Date(u.created_at).getTime(); if(!isFinite(t)) return;
+    S.n++; if(t<S.old) S.old=t;
+    if(!u.device_id){ S.noId.push(t); return; }
+    var d=S.dev[u.device_id]||(S.dev[u.device_id]={key:u.device_id,name:'',nt:0,os:'',br:'',p:[]});
+    if(t>=d.nt){ d.nt=t; if(u.device) d.name=u.device; if(u.os) d.os=u.os; if(u.browser) d.br=u.browser; }
+    else { if(!d.name&&u.device) d.name=u.device; if(!d.os&&u.os) d.os=u.os; if(!d.br&&u.browser) d.br=u.browser; }
+    d.p.push([t,u.alarm===true]); d.srt=false;
+  });
+}
+function rcReady(S,i){ return S.done||S.old<=S.now-RC_P[i].h*36e5; }
+function rcStats(S,i){
+  var from=S.now-RC_P[i].h*36e5, gap=rcGap*60000, R={list:[],dev:0,multi:0,con:0,ms:0,al:0,hours:[],noId:0};
+  for(var h=0;h<24;h++) R.hours.push(0);
+  Object.keys(S.dev).forEach(function(k){
+    var d=S.dev[k], x={d:d,ses:[],ms:0,al:[],last:0}, cur=null, la=0;
+    if(!d.srt){ d.p.sort(function(a,b){return a[0]-b[0]}); d.srt=true; }
+    d.p.forEach(function(q){
+      var t=q[0]; if(t<from) return;
+      if(!cur||t-cur.b>gap){ cur={a:t,b:t,al:0}; x.ses.push(cur); } else cur.b=t;
+      /* نفس قاعدة السجلّ: إنذار متواصل (فارق ≤3 د) يُحسب مرة واحدة */
+      if(q[1]){ if(!la||t-la>180000){ x.al.push(t); cur.al++; } la=t; }
+      x.last=t;
+    });
+    if(!x.ses.length) return;
+    x.ses.forEach(function(s){ x.ms+=s.b-s.a; R.hours[new Date(s.a).getHours()]++; });
+    R.list.push(x); R.dev++; if(x.ses.length>1) R.multi++; R.con+=x.ses.length; R.ms+=x.ms; R.al+=x.al.length;
+  });
+  S.noId.forEach(function(t){ if(t>=from) R.noId++; });
+  return R;
+}
+async function rcLoad(){
+  var run=++rcRun, S={now:Date.now(),ids:{},dev:{},noId:[],n:0,old:Infinity,done:false,trunc:false,err:'',busy:true};
+  rcS=S; rcOpenDev=null; rcRender();
+  var since=new Date(S.now-720*36e5).toISOString();
+  async function page(p){
+    var r=await fetch(SUPABASE_URL+'/rest/v1/qitari_users?select=id,device_id,device,os,browser,alarm,created_at&created_at=gte.'+encodeURIComponent(since)+'&order=created_at.desc,id.desc&limit='+RC_PAGE+'&offset='+(p*RC_PAGE),{headers:{apikey:SUPABASE_KEY}});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }
+  try{
+    /* الأحدث أولاً: الفترات القصيرة تظهر فوراً، ثم تُستكمل البقية */
+    for(var p=0;p<RC_MAXP&&!S.done;){
+      var k=p===0?1:Math.min(RC_PAR,RC_MAXP-p), q=[], i;
+      for(i=0;i<k;i++) q.push(page(p+i));
+      var parts=await Promise.all(q);
+      if(run!==rcRun) return;
+      var before=RC_P.filter(function(_,j){return rcReady(S,j)}).length;
+      parts.forEach(function(a){ rcAdd(S,a); if(a.length<RC_PAGE) S.done=true; });
+      p+=k;
+      if(S.done) break;
+      if(RC_P.filter(function(_,j){return rcReady(S,j)}).length!==before) rcRender();
+      else { var e=document.getElementById('rcst'); if(e) e.textContent='⏳ '+S.n; }
+    }
+    if(!S.done) S.trunc=true;
+  }catch(e){ if(run!==rcRun) return; S.err=e.message; }
+  S.busy=false; rcRender();
+}
+function rcSorted(R){
+  var f={c:function(x){return x.ses.length},m:function(x){return x.ms},a:function(x){return x.al.length},l:function(x){return x.last}}[rcSort];
+  return R.list.filter(function(x){return !rcMulti||x.ses.length>1}).sort(function(a,b){return f(b)-f(a)||b.last-a.last});
+}
+function rcRender(){
+  var S=rcS, box=document.getElementById('rcb'), top=box.scrollTop, h='';
+  document.getElementById('rcst').textContent=S.busy?'⏳ '+S.n:'🕒 '+hHM(S.now);
+  if(S.err) h+='<div class="rwarn">⚠️ تعذّر التحميل (échec du chargement): '+esc(S.err)+' — ↻</div>';
+  if(S.trunc) h+='<div class="rwarn">⚠️ بيانات كثيرة جداً: الفترات الطويلة غير مكتملة (volume trop grand, périodes longues incomplètes)</div>';
+  h+='<table><thead><tr><th>الفترة<small>Période</small></th><th>📱 أجهزة<small>Appareils</small></th><th>🔁 متكرّرون<small>Plusieurs fois</small></th><th>🔌 اتصالات<small>Connexions</small></th><th>⏱ الاستعمال<small>Temps total</small></th><th>🔔 إنذارات<small>Alarmes</small></th></tr></thead><tbody>';
+  rcCur=null;
+  RC_P.forEach(function(P,i){
+    var ok=rcReady(S,i), R=ok?rcStats(S,i):null; if(i===rcSel) rcCur=R;
+    h+='<tr class="k'+(i===rcSel?' on':'')+'" tabindex="0" data-pe="'+i+'"><td><b>'+P.ar+'</b><span class="sub">'+rcBd(P.fr)+'</span></td>';
+    if(R) h+='<td>'+R.dev+'</td><td>'+R.multi+'</td><td>'+R.con+'</td><td>'+rcBd(rcDur(R.ms))+'</td><td>'+R.al+'</td></tr>';
+    else h+='<td colspan="5">'+(S.busy?'…':'—')+'</td></tr>';
+  });
+  h+='</tbody></table>';
+  var P=RC_P[rcSel], R=rcCur;
+  if(R){
+    var on=R.list.filter(function(x){return S.now-x.last<=180000}).length, mx=Math.max.apply(null,R.hours.concat([1]));
+    h+='<h3>'+P.ar+' ('+rcBd(P.fr)+')</h3><div>🟢 متصل الآن (en ligne): <b>'+on+'</b> · معدّل الاتصال (durée moyenne): <b>'+rcBd(R.con?rcDur(R.ms/R.con):'—')+'</b></div>';
+    h+='<h3>🔌 الاتصالات حسب ساعة البدء (connexions par heure de début)</h3><div class="rch">';
+    R.hours.forEach(function(v,i){ h+='<div title="'+String(i).padStart(2,'0')+'h : '+v+'"><div class="v">'+(v||'')+'</div><div class="b"><i style="height:'+(v?Math.max(3,Math.round(v/mx*100)):0)+'%"></i></div><div class="h">'+(i%3===0?i+'h':'')+'</div></div>'; });
+    h+='</div>';
+    var L=rcSorted(R), SH=300;
+    function th(k,a,f){ return '<th data-so="'+k+'" class="'+(rcSort===k?'act':'')+'">'+a+(rcSort===k?' ▼':'')+'<small>'+f+'</small></th>'; }
+    h+='<h3>👤 المستخدمون (utilisateurs): '+L.length+'</h3><div class="rbar"><button id="rcm">'+(rcMulti?'👥 الكل (tous)':'🔁 المتكرّرون فقط (plusieurs fois)')+'</button><button id="rcc">⬇ CSV</button></div>';
+    h+='<table><thead><tr><th>الجهاز<small>Appareil</small></th>'+th('c','🔌 اتصالات','Connexions')+th('m','⏱ المدّة','Temps')+th('a','🔔 إنذارات','Alarmes')+th('l','آخر ظهور','Dernière fois')+'</tr></thead><tbody>';
+    if(!L.length) h+='<tr><td colspan="5">لا أحد في هذه الفترة (aucun utilisateur)</td></tr>';
+    L.slice(0,SH).forEach(function(x){
+      var op=rcOpenDev===x.d.key;
+      h+='<tr class="k" tabindex="0" data-de="'+esc(x.d.key)+'"><td><span class="dn">'+(S.now-x.last<=180000?'🟢 ':'')+'<span dir="auto">'+esc(x.d.name||'؟')+'</span>'+'</span><span class="sub">'+esc([x.d.os,x.d.br].filter(Boolean).join(' · '))+' '+rcBd('#'+String(x.d.key).slice(-6))+'</span></td><td>'+x.ses.length+'</td><td>'+rcBd(rcDur(x.ms))+'</td><td>'+x.al.length+'</td><td>'+rcBd(hFmt(x.last))+'</td></tr>';
+      if(op){
+        h+='<tr><td class="det" colspan="5">';
+        x.ses.slice(-100).reverse().forEach(function(s){ h+='🔌 '+rcBd(hFmt(s.a)+' → '+(hDayKey(s.a)===hDayKey(s.b)?hHM(s.b):hFmt(s.b)))+' · '+rcBd(rcDur(s.b-s.a))+(s.al?' · 🔔 '+s.al:'')+'<br>'; });
+        if(x.ses.length>100) h+='… +'+(x.ses.length-100)+'<br>';
+        if(x.al.length) h+='<b>🔔</b> '+x.al.slice(-100).reverse().map(function(t){return rcBd(hFmt(t))}).join(' ، ');
+        h+='</td></tr>';
+      }
+    });
+    h+='</tbody></table>';
+    if(L.length>SH) h+='<div class="rnote">'+SH+' / '+L.length+' — البقية في CSV (le reste est dans le CSV)</div>';
+    if(R.noId) h+='<div class="rnote">'+R.noId+' نقطة بلا معرّف جهاز لم تُحسب (points sans identifiant, non comptés)</div>';
+  } else if(S.busy) h+='<div class="rnote">⏳ جارٍ التحميل (chargement)…</div>';
+  h+='<div class="rnote">الاتصال ينتهي بعد انقطاع (une connexion se termine après une coupure de) <select id="rcg">'+[2,5,10,30].map(function(g){return '<option value="'+g+'"'+(g===rcGap?' selected':'')+'>'+g+' min</option>'}).join('')+'</select><br>المدّة تقديرية: من أول نقطة إلى آخر نقطة في كل اتصال (durée estimée, du premier au dernier point reçu).</div>';
+  box.innerHTML=h; box.scrollTop=top;
+  function each(q,f){ Array.prototype.forEach.call(box.querySelectorAll(q),function(n){ n.onclick=function(){f(n)}; n.onkeydown=function(ev){ if(ev.key==='Enter'){ f(n); } }; }); }
+  each('[data-pe]',function(n){ rcSel=+n.getAttribute('data-pe'); rcOpenDev=null; rcRender(); });
+  each('[data-de]',function(n){ var k=n.getAttribute('data-de'); rcOpenDev=rcOpenDev===k?null:k; rcRender(); });
+  each('[data-so]',function(n){ rcSort=n.getAttribute('data-so'); rcRender(); });
+  document.getElementById('rcg').onchange=function(){ rcGap=+this.value; rcRender(); };
+  if(R){ document.getElementById('rcm').onclick=function(){ rcMulti=!rcMulti; rcRender(); }; document.getElementById('rcc').onclick=rcCsv; }
+}
+function rcCsv(){
+  function c(v){ v=String(v==null?'':v); if(/^[=+\-@\t\r]/.test(v)) v="'"+v; return '"'+v.replace(/"/g,'""')+'"'; }
+  var o=[['Appareil','Identifiant','OS','Navigateur','Connexions','Temps (min)','Alarmes','Première fois','Dernière fois']];
+  rcSorted(rcCur).forEach(function(x){ o.push([x.d.name,x.d.key,x.d.os,x.d.br,x.ses.length,Math.round(x.ms/60000),x.al.length,hFull(x.ses[0].a),hFull(x.last)]); });
+  histDownload('qitari-recap-'+RC_P[rcSel].fr.replace(/\s/g,'')+'-'+hDayKey(Date.now())+'.csv',o.map(function(r){return r.map(c).join(';')}).join('\r\n'));
+}
+function rcClose(){ document.getElementById('recap').style.display='none'; }
+document.getElementById('rbtn').onclick=function(){
+  document.getElementById('recap').style.display='flex';
+  if(!rcS||rcS.err||(!rcS.busy&&Date.now()-rcS.now>60000)) rcLoad();
+};
+document.getElementById('rcx').onclick=rcClose;
+document.getElementById('rcr').onclick=rcLoad;
+document.getElementById('recap').onclick=function(ev){ if(ev.target===this) rcClose(); };
+document.addEventListener('keydown',function(ev){ if(ev.key==='Escape') rcClose(); });
 
 /* ===== PWA: service worker (نفس أسلوب Qitari: network-first) ===== */
 if('serviceWorker' in navigator){
